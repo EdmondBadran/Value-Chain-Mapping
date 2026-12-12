@@ -1,0 +1,20 @@
+# data and caches (large or licensed; never committed)
+.vcmap_cache/
+*.npz
+out/
+/data/
+icio/
+*.RData*
+
+# tooling
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/
+~$*.xlsx
+
+# note: examples/*.csv and src/vcmap/data/*.csv stay tracked.
+# Do not add a blanket *.csv or *.xlsx rule.

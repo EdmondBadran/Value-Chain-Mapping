@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Upstream value chain dashboard</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f4f6f8;
+  --card: #ffffff;
+  --ink: #1b2430;
+  --muted: #566272;
+  --line: #d9dfe6;
+  --track: #e9edf1;
+  --pressure: #b8481f;
+  --dependency: #1d7487;
+  --marker: #1b2430;
+  --accent: #2b5ea8;
+  --soft: #eef2f6;
+  --warn-bg: #fff4d6;
+  --warn-ink: #5c4300;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #11151a;
+    --card: #1a2028;
+    --ink: #e5e9ee;
+    --muted: #98a3b1;
+    --line: #2d3641;
+    --track: #27303b;
+    --pressure: #e8895f;
+    --dependency: #5cb7ca;
+    --marker: #f1f4f7;
+    --accent: #84aee6;
+    --soft: #222a34;
+    --warn-bg: #3a2f10;
+    --warn-ink: #f3dc9a;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+main { max-width: 1000px; margin: 0 auto; padding: 20px 16px 40px; }
+h1 { font-size: 1.5rem; margin: 0 0 2px; }
+h2 { font-size: 1.1rem; margin: 0 0 10px; }
+h3 { font-size: 0.95rem; margin: 18px 0 6px; color: var(--muted); font-weight: 600; }
+.sub { color: var(--muted); margin: 0 0 16px; }
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 16px;
+  margin: 0 0 16px;
+}
+.controls { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: end; }
+.controls label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: var(--muted); }
+select {
+  font: inherit;
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 6px 8px;
+  min-width: 220px;
+  max-width: 100%;
+}
+select:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 16px; margin: 0; }
+.facts div { min-width: 0; }
+.facts dt { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.facts dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.kpi-group { border-left: 4px solid var(--line); padding-left: 12px; }
+.kpi-group.pressure { border-color: var(--pressure); }
+.kpi-group.dependency { border-color: var(--dependency); }
+.kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px 12px; }
+.kpi-grid .v { font-size: 1.35rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.kpi-grid .l { font-size: 0.78rem; color: var(--muted); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.82rem; color: var(--muted); margin: 0 0 6px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw-bar { width: 16px; height: 10px; border-radius: 2px; display: inline-block; }
+.sw-bar.pressure { background: var(--pressure); }
+.sw-bar.dependency { background: var(--dependency); }
+.sw-mark { width: 3px; height: 14px; background: var(--marker); display: inline-block; }
+.chart { width: 100%; overflow: hidden; }
+.chart svg { display: block; }
+.chart .grid { stroke: var(--line); stroke-width: 1; }
+.chart .tick { fill: var(--muted); font-size: 11px; }
+.chart .lab { fill: var(--ink); font-size: 12.5px; }
+.chart .track { fill: var(--track); }
+.chart .bar.pressure { fill: var(--pressure); }
+.chart .bar.dependency { fill: var(--dependency); }
+.chart .marker { stroke: var(--marker); stroke-width: 3; }
+.chart .val { fill: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.chart g.row:hover .lab, .chart g.row:hover .val { fill: var(--accent); font-weight: 600; }
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+th { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; font-weight: 600; }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+tr.group td { background: var(--soft); font-weight: 600; }
+tr.total td { font-weight: 700; background: var(--soft); }
+.share { display: inline-block; height: 8px; border-radius: 4px; background: var(--accent); opacity: 0.55; vertical-align: middle; margin-left: 8px; }
+.share-cell { white-space: nowrap; }
+details { margin-top: 12px; }
+summary { cursor: pointer; font-weight: 600; }
+.warn { background: var(--warn-bg); color: var(--warn-ink); border-radius: 6px; padding: 8px 12px; margin: 0 0 6px; font-size: 0.9rem; overflow-wrap: anywhere; }
+.muted { color: var(--muted); }
+.note { color: var(--muted); font-size: 0.9rem; margin: 0 0 8px; }
+footer { color: var(--muted); font-size: 0.82rem; margin-top: 24px; }
+footer p { margin: 0 0 6px; overflow-wrap: anywhere; }
+.empty { color: var(--muted); font-style: italic; }
+@media (max-width: 560px) {
+  main { padding: 12px 10px 32px; }
+  .card { padding: 12px; }
+  select { min-width: 0; width: 100%; }
+  .controls label { width: 100%; }
+}
+@media print {
+  body { background: #fff; color: #000; }
+  .controls { display: none; }
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>Upstream value chain</h1>
+  <p class="sub" id="run-line"></p>
+  <noscript><p class="warn">This dashboard draws its charts with JavaScript, which is switched off in this browser.</p></noscript>
+
+  <section class="card controls" aria-label="Controls">
+    <label>Asset
+      <select id="asset-select"></select>
+    </label>
+    <label>Sort bars by
+      <select id="sort-select">
+        <option value="score">Weighted (normalised), highest first</option>
+        <option value="encore">ENCORE order</option>
+      </select>
+    </label>
+  </section>
+
+  <section class="card" id="asset-card" aria-live="polite"></section>
+
+  <section class="card" aria-label="Totals">
+    <h2>Totals</h2>
+    <div class="kpis" id="kpis"></div>
+  </section>
+
+  <section class="card">
+    <h2>Pressures</h2>
+    <div class="legend">
+      <span><i class="sw-bar pressure"></i>Weighted (normalised), 0 to 5</span>
+      <span><i class="sw-mark"></i>Maximum</span>
+      <span class="muted">Hover a bar for the cumulative and weighted values.</span>
+    </div>
+    <div class="chart" id="chart-pressure"></div>
+  </section>
+
+  <section class="card">
+    <h2>Dependencies</h2>
+    <div class="legend">
+      <span><i class="sw-bar dependency"></i>Weighted (normalised), 0 to 5</span>
+      <span><i class="sw-mark"></i>Maximum</span>
+      <span class="muted">Hover a bar for the cumulative and weighted values.</span>
+    </div>
+    <div class="chart" id="chart-dependency"></div>
+    <details>
+      <summary>All values as a table</summary>
+      <div class="table-wrap" id="dim-table"></div>
+    </details>
+  </section>
+
+  <section class="card">
+    <h2>Suppliers by tier</h2>
+    <p class="note">Kept supplier sectors for the focal column. Shares are fractions of each tier's full total.</p>
+    <div class="table-wrap" id="tier-table"></div>
+  </section>
+
+  <section class="card">
+    <h2>Sector contribution</h2>
+    <p class="note">Share sum adds a sector's shares across tiers. Normalised divides by the sum over all kept sectors.</p>
+    <div class="table-wrap" id="contrib-table"></div>
+  </section>
+
+  <section class="card">
+    <h2>Warnings</h2>
+    <div id="warnings"></div>
+  </section>
+
+  <section class="card">
+    <h2>Method</h2>
+    <p class="note">Scores are potential materiality at sector level per unit of output. N/A and ND count as 0.</p>
+    <p class="note"><strong>Cumulative</strong> sums the scores of the kept supplier sectors. <strong>Maximum</strong> is the highest single score.
+      <strong>Weighted</strong> sums share times score. <strong>Weighted (normalised)</strong> divides Weighted by the sum of the kept shares,
+      so it stays on the 0 to 5 rating scale and assets with different coverage can be compared.</p>
+    <p class="note" id="method-run"></p>
+  </section>
+
+  <footer>
+    <p>OECD (2025) OECD Inter-Country Input-Output Database, http://oe.cd/icio</p>
+    <p>ENCORE Partners (Global Canopy, UNEP FI, and UNEP-WCMC) (2024). ENCORE: Exploring Natural Capital Opportunities, Risks and Exposure.
+      [On-line], October 2024 version, Cambridge, UK: the ENCORE Partners. Available at: https://encorenature.org.
+      DOI: https://doi.org/10.34892/dz3x-y059. Licensed CC BY-SA 4.0.
+      Sector scores derived from ENCORE ratings are shared under the same licence.</p>
+    <p id="version-line"></p>
+  </footer>
+</main>
+
+<script id="vcmap-data" type="application/json">__DATA__</script>
+<script>
+(function () {
+  "use strict";
+
+  var DATA = JSON.parse(document.getElementById("vcmap-data").textContent);
+  var DIMS = DATA.dimensions;
+  var ASSETS = DATA.assets;
+  var current = 0;
+
+  function $(id) { return document.getElementById(id); }
+
+  function esc(s) {
+    return String(s === null || s === undefined ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function num(v, d) {
+    if (v === null || v === undefined || isNaN(v)) { return "-"; }
+    return Number(v).toFixed(d === undefined ? 2 : d);
+  }
+
+  function pct(v) { return v === null || v === undefined ? "-" : (v * 100).toFixed(1) + "%"; }
+
+  function dimRows(asset, kind) {
+    var s = asset.scores;
+    var rows = [];
+    DIMS.forEach(function (d, i) {
+      if (d.kind !== kind) { return; }
+      rows.push({
+        label: d.label,
+        order: i,
+        cumulative: s.cumulative[i],
+        maximum: s.maximum[i],
+        weighted: s.weighted[i],
+        weighted_norm: s.weighted_norm[i]
+      });
+    });
+    return rows;
+  }
+
+  function sorted(rows) {
+    var out = rows.slice();
+    if ($("sort-select").value === "score") {
+      out.sort(function (a, b) {
+        return (b.weighted_norm - a.weighted_norm) || (b.maximum - a.maximum) || (a.order - b.order);
+      });
+    }
+    return out;
+  }
+
+  function drawChart(el, rows, kind) {
+    var W = Math.max(el.clientWidth || 640, 280);
+    var narrow = W < 640;
+    var labelW = narrow ? 0 : 300;
+    var left = narrow ? 4 : labelW + 10;
+    var right = narrow ? 52 : 64;
+    var plotW = Math.max(W - left - right, 80);
+    var top = 22;
+    var rowH = narrow ? 44 : 28;
+    var barH = 14;
+    var H = top + rows.length * rowH + 4;
+
+    function x(v) { return left + plotW * Math.min(Math.max(v, 0), 5) / 5; }
+
+    var s = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' +
+      esc(kind === "pressure" ? "Pressures" : "Dependencies") + ' bar chart">';
+    for (var t = 0; t <= 5; t++) {
+      s += '<line class="grid" x1="' + x(t) + '" x2="' + x(t) + '" y1="' + (top - 4) + '" y2="' + (H - 4) + '"/>';
+      s += '<text class="tick" x="' + x(t) + '" y="12" text-anchor="middle">' + t + "</text>";
+    }
+    rows.forEach(function (r, i) {
+      var y0 = top + i * rowH;
+      var by = narrow ? y0 + 20 : y0 + (rowH - barH) / 2;
+      var tip = r.label + ": weighted (normalised) " + num(r.weighted_norm) + ", maximum " + r.maximum +
+        ", cumulative " + r.cumulative + ", weighted " + num(r.weighted, 3);
+      s += '<g class="row"><title>' + esc(tip) + "</title>";
+      if (narrow) {
+        s += '<text class="lab" x="' + left + '" y="' + (y0 + 13) + '">' + esc(r.label) + "</text>";
+      } else {
+        s += '<text class="lab" x="' + labelW + '" y="' + (by + barH - 3) + '" text-anchor="end">' + esc(r.label) + "</text>";
+      }
+      s += '<rect class="track" x="' + left + '" y="' + by + '" width="' + plotW + '" height="' + barH + '" rx="3"/>';
+      s += '<rect class="bar ' + kind + '" x="' + left + '" y="' + by + '" width="' + (x(r.weighted_norm) - left) +
+        '" height="' + barH + '" rx="3"/>';
+      if (r.maximum > 0) {
+        s += '<line class="marker" x1="' + x(r.maximum) + '" x2="' + x(r.maximum) + '" y1="' + (by - 3) +
+          '" y2="' + (by + barH + 3) + '"/>';
+      }
+      s += '<text class="val" x="' + (Math.max(x(r.weighted_norm), x(r.maximum)) + 8) + '" y="' + (by + barH - 3) + '">' +
+        num(r.weighted_norm) + "</text>";
+      s += "</g>";
+    });
+    s += "</svg>";
+    el.innerHTML = s;
+  }
+
+  function renderCharts() {
+    var a = ASSETS[current];
+    drawChart($("chart-pressure"), sorted(dimRows(a, "pressure")), "pressure");
+    drawChart($("chart-dependency"), sorted(dimRows(a, "dependency")), "dependency");
+  }
+
+  function renderAssetCard(a) {
+    var cov = a.coverage.map(function (c, i) { return "tier " + (i + 1) + ": " + num(c, 3); }).join(" | ");
+    var facts = [
+      ["Asset", a.id],
+      ["Name", a.name],
+      ["ISIC code", a.isic],
+      ["Country", a.country],
+      ["Focal column", a.focal],
+      ["Focal sector", a.sector_name],
+      ["Captured share sum", num(a.captured_share_sum, 4)],
+      ["Coverage by tier", cov]
+    ];
+    if (a.weight !== null && a.weight !== undefined) { facts.push(["Weight", a.weight]); }
+    $("asset-card").innerHTML = '<h2>' + esc(a.id) + " - " + esc(a.name) + "</h2>" +
+      '<dl class="facts">' + facts.map(function (p) {
+        return "<div><dt>" + esc(p[0]) + "</dt><dd>" + esc(p[1]) + "</dd></div>";
+      }).join("") + "</dl>";
+  }
+
+  function renderKpis(a) {
+    var items = [
+      ["pressure", "Pressures"],
+      ["dependency", "Dependencies"]
+    ];
+    $("kpis").innerHTML = items.map(function (it) {
+      var t = a.totals[it[0]];
+      return '<div class="kpi-group ' + it[0] + '"><h3>' + it[1] + '</h3><div class="kpi-grid">' +
+        '<div><div class="v">' + num(t.cumulative, 0) + '</div><div class="l">Total cumulative</div></div>' +
+        '<div><div class="v">' + num(t.maximum, 0) + '</div><div class="l">Highest maximum</div></div>' +
+        '<div><div class="v">' + num(t.weighted, 2) + '</div><div class="l">Total weighted</div></div>' +
+        '<div><div class="v">' + num(t.weighted_norm, 2) + '</div><div class="l">Total weighted (normalised)</div></div>' +
+        "</div></div>";
+    }).join("");
+  }
+
+  function renderDimTable(a) {
+    var h = '<table><thead><tr><th>Dimension</th><th class="n">Cumulative</th><th class="n">Maximum</th>' +
+      '<th class="n">Weighted</th><th class="n">Weighted (normalised)</th></tr></thead><tbody>';
+    [["pressure", "Pressures"], ["dependency", "Dependencies"]].forEach(function (g) {
+      h += '<tr class="group"><td colspan="5">' + g[1] + "</td></tr>";
+      dimRows(a, g[0]).forEach(function (r) {
+        h += "<tr><td>" + esc(r.label) + '</td><td class="n">' + r.cumulative + '</td><td class="n">' + r.maximum +
+          '</td><td class="n">' + num(r.weighted, 3) + '</td><td class="n">' + num(r.weighted_norm, 3) + "</td></tr>";
+      });
+      var t = a.totals[g[0]];
+      h += '<tr class="total"><td>Total ' + g[1].toLowerCase() + '</td><td class="n">' + t.cumulative +
+        '</td><td class="n">' + t.maximum + '</td><td class="n">' + num(t.weighted, 3) +
+        '</td><td class="n">' + num(t.weighted_norm, 3) + "</td></tr>";
+    });
+    $("dim-table").innerHTML = h + "</tbody></table>";
+  }
+
+  function renderTiers(a) {
+    if (!a.tiers.length) {
+      $("tier-table").innerHTML = '<p class="empty">No supplier rows for this asset. See the warnings below.</p>';
+      return;
+    }
+    var h = '<table><thead><tr><th>Tier</th><th class="n">Rank</th><th>Sector</th><th>Sector name</th>' +
+      '<th class="n">Share</th><th class="n">Cumulative share</th></tr></thead><tbody>';
+    a.tiers.forEach(function (r) {
+      h += "<tr><td>" + r.tier + '</td><td class="n">' + r.rank + "</td><td>" + esc(r.sector) + "</td><td>" + esc(r.name) +
+        '</td><td class="n share-cell">' + pct(r.share) + '<span class="share" style="width:' +
+        Math.round(Math.min(Math.max(r.share, 0), 1) * 80) + 'px"></span></td><td class="n">' + pct(r.cum_share) + "</td></tr>";
+    });
+    $("tier-table").innerHTML = h + "</tbody></table>";
+  }
+
+  function renderContrib(a) {
+    if (!a.contributions.length) {
+      $("contrib-table").innerHTML = '<p class="empty">No contributions for this asset.</p>';
+      return;
+    }
+    var h = '<table><thead><tr><th>Sector</th><th>Sector name</th><th class="n">Share sum</th>' +
+      '<th class="n">Share (normalised)</th></tr></thead><tbody>';
+    a.contributions.forEach(function (r) {
+      h += "<tr><td>" + esc(r.sector) + "</td><td>" + esc(r.name) + '</td><td class="n">' + num(r.share_sum, 4) +
+        '</td><td class="n share-cell">' + pct(r.share_norm) + '<span class="share" style="width:' +
+        Math.round(Math.min(Math.max(r.share_norm, 0), 1) * 80) + 'px"></span></td></tr>';
+    });
+    $("contrib-table").innerHTML = h + "</tbody></table>";
+  }
+
+  function renderAsset() {
+    var a = ASSETS[current];
+    renderAssetCard(a);
+    renderKpis(a);
+    renderCharts();
+    renderDimTable(a);
+    renderTiers(a);
+    renderContrib(a);
+  }
+
+  function init() {
+    var m = DATA.meta;
+    $("run-line").textContent = "OECD ICIO " + m.year + " | " + m.tiers + " tiers | " + m.selection + " | " + m.scope;
+    $("method-run").textContent = "This run: " + m.selection + "; " + m.scope + "; ICIO year " + m.year + ".";
+    $("version-line").textContent = "Built with vcmap " + m.version + ".";
+
+    var sel = $("asset-select");
+    sel.innerHTML = ASSETS.map(function (a, i) {
+      return '<option value="' + i + '">' + esc(a.id) + " - " + esc(a.name) + "</option>";
+    }).join("");
+    sel.addEventListener("change", function () { current = parseInt(sel.value, 10) || 0; renderAsset(); });
+    $("sort-select").addEventListener("change", renderCharts);
+
+    $("warnings").innerHTML = DATA.warnings.length
+      ? DATA.warnings.map(function (w) { return '<p class="warn">' + esc(w) + "</p>"; }).join("")
+      : '<p class="muted">No warnings.</p>';
+
+    if (!ASSETS.length) {
+      $("asset-card").innerHTML = '<p class="empty">No assets in this run.</p>';
+      return;
+    }
+    renderAsset();
+
+    var timer = null;
+    window.addEventListener("resize", function () {
+      if (timer) { window.clearTimeout(timer); }
+      timer = window.setTimeout(renderCharts, 120);
+    });
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>

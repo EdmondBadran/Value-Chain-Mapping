@@ -1,0 +1,7 @@
+asset_id,asset_name,isic_code,country,weight
+EX01,Example Dairy Co,1050,DNK,0.25
+EX02,Example Pharma,2100,DEU,0.20
+EX03,Example Steelworks,2410,SWE,0.15
+EX04,Example Software,6201,USA,0.15
+EX05,Example Apparel,1410,VNM,0.15
+EX06,Example Logistics,5210,NLD,0.10

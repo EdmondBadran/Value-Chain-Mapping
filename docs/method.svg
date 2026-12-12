@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 390" width="1120" height="390" role="img" aria-labelledby="t d">
+  <title id="t">How vcmap turns an asset list into upstream materiality scores</title>
+  <desc id="d">Five steps from left to right: map each asset to an OECD ICIO sector, find the supplier sectors in three tiers, keep the main suppliers, score them with ENCORE ratings, and write Excel and HTML reports. The score step produces cumulative, maximum and weighted measures.</desc>
+  <style>
+    :root {
+      --step-fill: #e8f1fb; --step-stroke: #3b6ea5; --step-text: #12304f;
+      --in-fill: #fdf3e1;   --in-stroke: #b9822b;   --in-text: #4a3208;
+      --out-fill: #e6f4ea;  --out-stroke: #3d8b5a;  --out-text: #12391f;
+      --note-fill: #f3f4f6; --note-stroke: #9ca3af; --note-text: #1f2937;
+      --line: #6b7280;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --step-fill: #1c2b3d; --step-stroke: #6fa3d8; --step-text: #dbe9f8;
+        --in-fill: #3a2e17;   --in-stroke: #d9a548;   --in-text: #f6e6c3;
+        --out-fill: #17331f;  --out-stroke: #5fb67f;  --out-text: #d7f0df;
+        --note-fill: #1f2630; --note-stroke: #6b7280; --note-text: #e5e7eb;
+        --line: #9aa4b2;
+      }
+    }
+    text { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    .step  { fill: var(--step-fill); stroke: var(--step-stroke); stroke-width: 1.5; }
+    .input { fill: var(--in-fill);   stroke: var(--in-stroke);   stroke-width: 1.5; }
+    .out   { fill: var(--out-fill);  stroke: var(--out-stroke);  stroke-width: 1.5; }
+    .note  { fill: var(--note-fill); stroke: var(--note-stroke); stroke-width: 1; }
+    .divider { stroke: var(--note-stroke); stroke-width: 1; }
+    .h-step { fill: var(--step-text); font-size: 15px; font-weight: 600; }
+    .t-step { fill: var(--step-text); font-size: 12px; }
+    .h-in   { fill: var(--in-text);   font-size: 14px; font-weight: 600; }
+    .t-in   { fill: var(--in-text);   font-size: 12px; }
+    .h-out  { fill: var(--out-text);  font-size: 15px; font-weight: 600; }
+    .t-out  { fill: var(--out-text);  font-size: 12px; }
+    .h-note { fill: var(--note-text); font-size: 14px; font-weight: 600; }
+    .t-note { fill: var(--note-text); font-size: 12px; }
+    .arrow  { stroke: var(--line); stroke-width: 1.8; fill: none; marker-end: url(#head); }
+    .head   { fill: var(--line); }
+    .mid { text-anchor: middle; }
+  </style>
+  <defs>
+    <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path class="head" d="M0,0 L10,5 L0,10 z"/>
+    </marker>
+  </defs>
+
+  <!-- inputs -->
+  <rect class="input" x="30" y="20" width="180" height="52" rx="8"/>
+  <text class="h-in mid" x="120" y="42">Assets CSV</text>
+  <text class="t-in mid" x="120" y="60">ISIC code and country</text>
+
+  <rect class="input" x="250" y="20" width="180" height="52" rx="8"/>
+  <text class="h-in mid" x="340" y="42">OECD ICIO table</text>
+  <text class="t-in mid" x="340" y="60">flows between industries</text>
+
+  <rect class="input" x="690" y="20" width="180" height="52" rx="8"/>
+  <text class="h-in mid" x="780" y="42">ENCORE ratings</text>
+  <text class="t-in mid" x="780" y="60">activities by 38 ratings</text>
+
+  <path class="arrow" d="M120,72 L120,126"/>
+  <path class="arrow" d="M340,72 L340,126"/>
+  <path class="arrow" d="M780,72 L780,126"/>
+
+  <!-- steps -->
+  <rect class="step" x="30" y="130" width="180" height="100" rx="10"/>
+  <text class="h-step mid" x="120" y="156">1  Asset to sector</text>
+  <text class="t-step mid" x="120" y="180">ISIC code and country give</text>
+  <text class="t-step mid" x="120" y="198">the focal sector in the table,</text>
+  <text class="t-step mid" x="120" y="216">e.g. DNK_C10T12</text>
+
+  <rect class="step" x="250" y="130" width="180" height="100" rx="10"/>
+  <text class="h-step mid" x="340" y="156">2  Supplier tiers</text>
+  <text class="t-step mid" x="340" y="180">inputs per unit of output: A</text>
+  <text class="t-step mid" x="340" y="198">tier I = A, II = A², III = A³</text>
+  <text class="t-step mid" x="340" y="216">summed by supplier sector</text>
+
+  <rect class="step" x="470" y="130" width="180" height="100" rx="10"/>
+  <text class="h-step mid" x="560" y="156">3  Main suppliers</text>
+  <text class="t-step mid" x="560" y="180">share of each tier's total</text>
+  <text class="t-step mid" x="560" y="198">keep the top 4 per tier,</text>
+  <text class="t-step mid" x="560" y="216">or an 80 % cumulative cut</text>
+
+  <rect class="step" x="690" y="130" width="180" height="100" rx="10"/>
+  <text class="h-step mid" x="780" y="156">4  ENCORE scores</text>
+  <text class="t-step mid" x="780" y="180">38 pressures and dependencies</text>
+  <text class="t-step mid" x="780" y="198">sector score = highest rating</text>
+  <text class="t-step mid" x="780" y="216">N/A and ND count as 0</text>
+
+  <rect class="out" x="910" y="130" width="180" height="100" rx="10"/>
+  <text class="h-out mid" x="1000" y="156">5  Reports</text>
+  <text class="t-out mid" x="1000" y="180">Excel workbook and</text>
+  <text class="t-out mid" x="1000" y="198">HTML dashboard,</text>
+  <text class="t-out mid" x="1000" y="216">per asset and dimension</text>
+
+  <path class="arrow" d="M210,180 L246,180"/>
+  <path class="arrow" d="M430,180 L466,180"/>
+  <path class="arrow" d="M650,180 L686,180"/>
+  <path class="arrow" d="M870,180 L906,180"/>
+
+  <!-- measures -->
+  <path class="arrow" d="M780,230 L780,274"/>
+  <rect class="note" x="470" y="278" width="620" height="92" rx="10"/>
+  <line class="divider" x1="677" y1="292" x2="677" y2="356"/>
+  <line class="divider" x1="883" y1="292" x2="883" y2="356"/>
+  <text class="h-note mid" x="573" y="306">Cumulative</text>
+  <text class="t-note mid" x="573" y="328">sum of the ratings</text>
+  <text class="t-note mid" x="573" y="346">over the kept suppliers</text>
+  <text class="h-note mid" x="780" y="306">Maximum</text>
+  <text class="t-note mid" x="780" y="328">highest rating</text>
+  <text class="t-note mid" x="780" y="346">among the kept suppliers</text>
+  <text class="h-note mid" x="987" y="306">Weighted</text>
+  <text class="t-note mid" x="987" y="328">sum of share × rating</text>
+  <text class="t-note mid" x="987" y="346">(supplier share as weight)</text>
+
+  <!-- tiers key -->
+  <rect class="note" x="30" y="278" width="400" height="92" rx="10"/>
+  <text class="h-note" x="48" y="304">Reading the tiers</text>
+  <text class="t-note" x="48" y="326">Tier I: direct suppliers of the focal sector</text>
+  <text class="t-note" x="48" y="344">Tier II: the suppliers of those suppliers</text>
+  <text class="t-note" x="48" y="362">Tier III: one step further back</text>
+</svg>

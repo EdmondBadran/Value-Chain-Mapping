@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Upstream value chain dashboard</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f4f6f8;
+  --card: #ffffff;
+  --ink: #1b2430;
+  --muted: #566272;
+  --line: #d9dfe6;
+  --track: #e9edf1;
+  --pressure: #b8481f;
+  --dependency: #1d7487;
+  --marker: #1b2430;
+  --accent: #2b5ea8;
+  --soft: #eef2f6;
+  --warn-bg: #fff4d6;
+  --warn-ink: #5c4300;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #11151a;
+    --card: #1a2028;
+    --ink: #e5e9ee;
+    --muted: #98a3b1;
+    --line: #2d3641;
+    --track: #27303b;
+    --pressure: #e8895f;
+    --dependency: #5cb7ca;
+    --marker: #f1f4f7;
+    --accent: #84aee6;
+    --soft: #222a34;
+    --warn-bg: #3a2f10;
+    --warn-ink: #f3dc9a;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+main { max-width: 1000px; margin: 0 auto; padding: 20px 16px 40px; }
+h1 { font-size: 1.5rem; margin: 0 0 2px; }
+h2 { font-size: 1.1rem; margin: 0 0 10px; }
+h3 { font-size: 0.95rem; margin: 18px 0 6px; color: var(--muted); font-weight: 600; }
+.sub { color: var(--muted); margin: 0 0 16px; }
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 16px;
+  margin: 0 0 16px;
+}
+.controls { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: end; }
+.controls label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: var(--muted); }
+select {
+  font: inherit;
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 6px 8px;
+  min-width: 220px;
+  max-width: 100%;
+}
+select:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 16px; margin: 0; }
+.facts div { min-width: 0; }
+.facts dt { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.facts dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.kpi-group { border-left: 4px solid var(--line); padding-left: 12px; }
+.kpi-group.pressure { border-color: var(--pressure); }
+.kpi-group.dependency { border-color: var(--dependency); }
+.kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px 12px; }
+.kpi-grid .v { font-size: 1.35rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.kpi-grid .l { font-size: 0.78rem; color: var(--muted); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.82rem; color: var(--muted); margin: 0 0 6px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw-bar { width: 16px; height: 10px; border-radius: 2px; display: inline-block; }
+.sw-bar.pressure { background: var(--pressure); }
+.sw-bar.dependency { background: var(--dependency); }
+.sw-mark { width: 3px; height: 14px; background: var(--marker); display: inline-block; }
+.chart { width: 100%; overflow: hidden; }
+.chart svg { display: block; }
+.chart .grid { stroke: var(--line); stroke-width: 1; }
+.chart .tick { fill: var(--muted); font-size: 11px; }
+.chart .lab { fill: var(--ink); font-size: 12.5px; }
+.chart .track { fill: var(--track); }
+.chart .bar.pressure { fill: var(--pressure); }
+.chart .bar.dependency { fill: var(--dependency); }
+.chart .marker { stroke: var(--marker); stroke-width: 3; }
+.chart .val { fill: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.chart g.row:hover .lab, .chart g.row:hover .val { fill: var(--accent); font-weight: 600; }
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+th { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; font-weight: 600; }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+tr.group td { background: var(--soft); font-weight: 600; }
+tr.total td { font-weight: 700; background: var(--soft); }
+.share { display: inline-block; height: 8px; border-radius: 4px; background: var(--accent); opacity: 0.55; vertical-align: middle; margin-left: 8px; }
+.share-cell { white-space: nowrap; }
+details { margin-top: 12px; }
+summary { cursor: pointer; font-weight: 600; }
+.warn { background: var(--warn-bg); color: var(--warn-ink); border-radius: 6px; padding: 8px 12px; margin: 0 0 6px; font-size: 0.9rem; overflow-wrap: anywhere; }
+.muted { color: var(--muted); }
+.note { color: var(--muted); font-size: 0.9rem; margin: 0 0 8px; }
+footer { color: var(--muted); font-size: 0.82rem; margin-top: 24px; }
+footer p { margin: 0 0 6px; overflow-wrap: anywhere; }
+.empty { color: var(--muted); font-style: italic; }
+@media (max-width: 560px) {
+  main { padding: 12px 10px 32px; }
+  .card { padding: 12px; }
+  select { min-width: 0; width: 100%; }
+  .controls label { width: 100%; }
+}
+@media print {
+  body { background: #fff; color: #000; }
+  .controls { display: none; }
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>Upstream value chain</h1>
+  <p class="sub" id="run-line"></p>
+  <noscript><p class="warn">This dashboard draws its charts with JavaScript, which is switched off in this browser.</p></noscript>
+
+  <section class="card controls" aria-label="Controls">
+    <label>Asset
+      <select id="asset-select"></select>
+    </label>
+    <label>Sort bars by
+      <select id="sort-select">
+        <option value="score">Weighted (normalised), highest first</option>
+        <option value="encore">ENCORE order</option>
+      </select>
+    </label>
+  </section>
+
+  <section class="card" id="asset-card" aria-live="polite"></section>
+
+  <section class="card" aria-label="Totals">
+    <h2>Totals</h2>
+    <div class="kpis" id="kpis"></div>
+  </section>
+
+  <section class="card">
+    <h2>Pressures</h2>
+    <div class="legend">
+      <span><i class="sw-bar pressure"></i>Weighted (normalised), 0 to 5</span>
+      <span><i class="sw-mark"></i>Maximum</span>
+      <span class="muted">Hover a bar for the cumulative and weighted values.</span>
+    </div>
+    <div class="chart" id="chart-pressure"></div>
+  </section>
+
+  <section class="card">
+    <h2>Dependencies</h2>
+    <div class="legend">
+      <span><i class="sw-bar dependency"></i>Weighted (normalised), 0 to 5</span>
+      <span><i class="sw-mark"></i>Maximum</span>
+      <span class="muted">Hover a bar for the cumulative and weighted values.</span>
+    </div>
+    <div class="chart" id="chart-dependency"></div>
+    <details>
+      <summary>All values as a table</summary>
+      <div class="table-wrap" id="dim-table"></div>
+    </details>
+  </section>
+
+  <section class="card">
+    <h2>Suppliers by tier</h2>
+    <p class="note">Kept supplier sectors for the focal column. Shares are fractions of each tier's full total.</p>
+    <div class="table-wrap" id="tier-table"></div>
+  </section>
+
+  <section class="card">
+    <h2>Sector contribution</h2>
+    <p class="note">Share sum adds a sector's shares across tiers. Normalised divides by the sum over all kept sectors.</p>
+    <div class="table-wrap" id="contrib-table"></div>
+  </section>
+
+  <section class="card">
+    <h2>Warnings</h2>
+    <div id="warnings"></div>
+  </section>
+
+  <section class="card">
+    <h2>Method</h2>
+    <p class="note">Scores are potential materiality at sector level per unit of output. N/A and ND count as 0.</p>
+    <p class="note"><strong>Cumulative</strong> sums the scores of the kept supplier sectors. <strong>Maximum</strong> is the highest single score.
+      <strong>Weighted</strong> sums share times score. <strong>Weighted (normalised)</strong> divides Weighted by the sum of the kept shares,
+      so it stays on the 0 to 5 rating scale and assets with different coverage can be compared.</p>
+    <p class="note" id="method-run"></p>
+  </section>
+
+  <footer>
+    <p>OECD (2025) OECD Inter-Country Input-Output Database, http://oe.cd/icio</p>
+    <p>ENCORE Partners (Global Canopy, UNEP FI, and UNEP-WCMC) (2024). ENCORE: Exploring Natural Capital Opportunities, Risks and Exposure.
+      [On-line], October 2024 version, Cambridge, UK: the ENCORE Partners. Available at: https://encorenature.org.
+      DOI: https://doi.org/10.34892/dz3x-y059. Licensed CC BY-SA 4.0.
+      Sector scores derived from ENCORE ratings are shared under the same licence.</p>
+    <p id="version-line"></p>
+  </footer>
+</main>
+
+<script id="vcmap-data" type="application/json">{"meta":{"year":2022,"tiers":3,"selection":"top 4 sectors per tier","scope":"suppliers in all economies","version":"0.1.0","n_assets":6},"dimensions":[{"key":"disturbances","label":"Disturbances (e.g. noise, light)","kind":"pressure"},{"key":"area_freshwater_use","label":"Area of freshwater use","kind":"pressure"},{"key":"emissions_ghg","label":"Emissions of GHG","kind":"pressure"},{"key":"area_seabed_use","label":"Area of seabed use","kind":"pressure"},{"key":"emissions_non_ghg_air","label":"Emissions of non-GHG air pollutants","kind":"pressure"},{"key":"other_biotic_extraction","label":"Other biotic resource extraction","kind":"pressure"},{"key":"other_abiotic_extraction","label":"Other abiotic resource extraction","kind":"pressure"},{"key":"emissions_toxic_soil_water","label":"Emissions of toxic soil and water pollutants","kind":"pressure"},{"key":"emissions_nutrient_soil_water","label":"Emissions of nutrient soil and water pollutants","kind":"pressure"},{"key":"solid_waste","label":"Generation and release of solid waste","kind":"pressure"},{"key":"area_land_use","label":"Area of land use","kind":"pressure"},{"key":"volume_water_use","label":"Volume of water use","kind":"pressure"},{"key":"invasive_species","label":"Introduction of invasive species","kind":"pressure"},{"key":"other_provisioning","label":"Other provisioning services","kind":"dependency"},{"key":"biomass_provisioning","label":"Biomass provisioning","kind":"dependency"},{"key":"solid_waste_remediation","label":"Solid waste remediation","kind":"dependency"},{"key":"soil_sediment_retention","label":"Soil and sediment retention","kind":"dependency"},{"key":"water_purification","label":"Water purification","kind":"dependency"},{"key":"soil_quality_regulation","label":"Soil quality regulation","kind":"dependency"},{"key":"dilution_atmosphere_ecosystems","label":"Dilution by atmosphere and ecosystems","kind":"dependency"},{"key":"biological_control","label":"Biological control","kind":"dependency"},{"key":"air_filtration","label":"Air filtration","kind":"dependency"},{"key":"flood_mitigation","label":"Flood mitigation services","kind":"dependency"},{"key":"genetic_material","label":"Genetic material","kind":"dependency"},{"key":"global_climate_regulation","label":"Global climate regulation","kind":"dependency"},{"key":"water_supply","label":"Water supply","kind":"dependency"},{"key":"nursery_habitat_maintenance","label":"Nursery population and habitat maintenance","kind":"dependency"},{"key":"noise_attenuation","label":"Noise attenuation","kind":"dependency"},{"key":"mediation_sensory_impacts","label":"Mediation of sensory impacts","kind":"dependency"},{"key":"local_climate_regulation","label":"Local (micro and meso) climate regulation","kind":"dependency"},{"key":"pollination","label":"Pollination","kind":"dependency"},{"key":"storm_mitigation","label":"Storm mitigation","kind":"dependency"},{"key":"water_flow_regulation","label":"Water flow regulation","kind":"dependency"},{"key":"rainfall_pattern_regulation","label":"Rainfall pattern regulation","kind":"dependency"},{"key":"recreation_services","label":"Recreation related services","kind":"dependency"},{"key":"visual_amenity","label":"Visual amenity services","kind":"dependency"},{"key":"education_research","label":"Education, scientific and research services","kind":"dependency"},{"key":"spiritual_artistic_symbolic","label":"Spiritual, artistic and symbolic services","kind":"dependency"}],"warnings":[],"assets":[{"id":"EX01","name":"Example Dairy Co","isic":"1050","country":"DNK","weight":0.25,"focal":"DNK_C10T12","sector":"C10T12","sector_name":"Manufacture of food products; beverages and tobacco products","captured_share_sum":1.6502843386379014,"coverage":[0.7191043919674843,0.5122746149421641,0.41890533172825306],"totals":{"pressure":{"cumulative":375,"maximum":5,"weighted":51.54434422694013,"weighted_norm":31.23361412342033},"dependency":{"cumulative":559,"maximum":5,"weighted":76.78355981610339,"weighted_norm":46.5274728835386}},"scores":{"cumulative":[37,19,42,15,43,11,0,36,30,36,24,34,48,6,10,11,39,28,10,13,17,21,49,15,26,36,10,9,6,30,10,46,44,33,40,30,10,10],"maximum":[5,4,4,3,5,4,0,5,5,5,5,5,5,3,5,3,5,5,5,3,4,3,5,5,5,5,5,1,1,5,5,5,5,5,5,5,5,5],"weighted":[5.068084990646017,2.7487080182671058,5.753952954663577,2.2455094246476306,6.00051993126444,1.3403906352038657,0.0,4.673947902950891,4.060687667250814,4.772269144221148,3.0593496280515957,4.650636063615526,7.170287866157529,0.7538510689258666,1.2564184482097778,1.19766932562767,5.341668436318935,3.524908179959813,1.2564184482097778,1.5834524258240257,2.349854217530888,2.8608199942143497,6.91956856417522,1.8151782426031837,3.6504892153557975,4.816669212527087,1.2564184482097778,1.1527492795628647,0.8475000070558114,4.05441974620167,1.2564184482097778,6.435419812807827,6.049636712611472,4.814782061230353,6.1664155362608355,4.909997088051059,1.2564184482097778,1.2564184482097778],"weighted_norm":[3.0710374400262883,1.665596621086408,3.486643374082268,1.36068032161113,3.6360521582705574,0.812217994088332,0.0,2.8322076344786966,2.460598802387225,2.8917859986237557,1.8538318254760253,2.8180816812780463,4.344880272011601,0.45680071686802426,0.7613345281133738,0.7257351339928445,3.236817020712806,2.135939908918468,0.7613345281133738,0.9595027891562996,1.4239086941044306,1.7335315661879156,4.19295536058134,1.0999184807760953,2.212036513882698,2.918690494574184,0.7613345281133738,0.6985155543040006,0.5135478700326964,2.4568007168680244,0.7613345281133738,3.8995824308188265,3.6658147756553716,2.917546963576192,3.7365776259807584,2.975243097867385,0.7613345281133738,0.7613345281133738]},"tiers":[{"tier":1,"rank":1,"sector":"G","name":"Wholesale and retail trade; repair of motor vehicles and motorcycles","share":0.21608175176666697,"cum_share":0.21608175176666697},{"tier":1,"rank":2,"sector":"H50","name":"Water transport","share":0.21178565565554627,"cum_share":0.42786740742221324},{"tier":1,"rank":3,"sector":"A01","name":"Agriculture and hunting","share":0.17948502566658997,"cum_share":0.6073524330888032},{"tier":1,"rank":4,"sector":"C10T12","name":"Manufacture of food products; beverages and tobacco products","share":0.11175195887868118,"cum_share":0.7191043919674843},{"tier":2,"rank":1,"sector":"H50","name":"Water transport","share":0.15781945995551588,"cum_share":0.15781945995551588},{"tier":2,"rank":2,"sector":"G","name":"Wholesale and retail trade; repair of motor vehicles and motorcycles","share":0.15458042120921786,"cum_share":0.3123998811647337},{"tier":2,"rank":3,"sector":"H52","name":"Warehousing and support activities for transportation","share":0.1280760698020648,"cum_share":0.4404759509667985},{"tier":2,"rank":4,"sector":"A01","name":"Agriculture and hunting","share":0.07179866397536556,"cum_share":0.5122746149421641},{"tier":3,"rank":1,"sector":"H50","name":"Water transport","share":0.12792994346397468,"cum_share":0.12792994346397468},{"tier":3,"rank":2,"sector":"H52","name":"Warehousing and support activities for transportation","share":0.12289201267210854,"cum_share":0.2508219561360832},{"tier":3,"rank":3,"sector":"G","name":"Wholesale and retail trade; repair of motor vehicles and motorcycles","share":0.11380218555928995,"cum_share":0.36462414169537316},{"tier":3,"rank":4,"sector":"C19","name":"Manufacture of coke and refined petroleum products","share":0.05428119003287987,"cum_share":0.41890533172825306}],"contributions":[{"sector":"H50","name":"Water transport","share_sum":0.4975350590750368,"share_norm":0.30148444569599947},{"sector":"G","name":"Wholesale and retail trade; repair of motor vehicles and motorcycles","share_sum":0.4844643585351748,"share_norm":0.2935641738774774},{"sector":"A01","name":"Agriculture and hunting","share_sum":0.2512836896419555,"share_norm":0.15226690562267473},{"sector":"H52","name":"Warehousing and support activities for transportation","share_sum":0.25096808247417335,"share_norm":0.15207566150771046},{"sector":"C10T12","name":"Manufacture of food products; beverages and tobacco products","share_sum":0.11175195887868118,"share_norm":0.0677167905325443},{"sector":"C19","name":"Manufacture of coke and refined petroleum products","share_sum":0.05428119003287987,"share_norm":0.032892022763593605}]},{"id":"EX02","name":"Example Pharma","isic":"2100","country":"DEU","weight":0.2,"focal":"DEU_C21","sector":"C21","sector_name":"Manufacture of basic pharmaceutical products and pharmaceutical preparations","captured_share_sum":1.1669563989185576,"coverage":[0.49263261640046774,0.35650757652516585,0.317816205992924],"totals":{"pressure":{"cumulative":307,"maximum":5,"weighted":29.83721594988185,"weighted_norm":25.5684068209683},"dependency":{"cumulative":584,"maximum":5,"weighted":57.85805351649121,"weighted_norm":49.580304431347614}},"scores":{"cumulative":[34,6,32,10,28,6,6,36,25,29,31,34,30,18,6,18,37,30,9,16,19,25,40,9,21,33,0,11,11,27,9,37,39,19,45,45,30,30],"maximum":[5,2,3,3,3,1,2,5,5,3,3,4,5,3,2,3,4,5,3,3,3,4,5,3,3,4,0,1,1,3,2,4,4,3,5,5,5,5],"weighted":[3.25282736878631,0.5491962912092958,3.10903455825011,0.887680581825435,2.770550267633971,0.6025466390987189,0.5491962912092958,3.4959880784721475,2.393724876467756,2.8553380514422044,3.0003455819473253,3.3558616662505516,3.0149256972887284,1.8076399172961568,0.655896986988142,1.7855235585304936,3.6476950523373377,2.9372664888385085,0.8237944368139436,1.538696450530052,1.8506244235109057,2.361683835441321,3.987190616127347,0.9838454804822131,2.0441011836219243,3.2386251733496376,0.0,1.103070253907066,1.103070253907066,2.608510943441763,0.9304951325927899,3.6801437614300183,3.873620521541037,1.7751577168558197,4.547967468980238,4.547967468980238,3.0127331954935945,3.0127331954935945],"weighted_norm":[2.7874455050769438,0.47062280280415564,2.664225125404271,0.760680161356557,2.37416776685187,0.5163403188474833,0.47062280280415564,2.9958172230872995,2.0512547672612875,2.4468249662869197,2.571086275997807,2.8757386902891127,2.583580414900439,1.5490209565424502,0.5620578348908111,1.530068784219509,3.1258194871014306,2.517031905871148,0.7059342042062333,1.3185552193346672,1.5858556714080472,2.023797836517236,3.4167434360207105,0.8430867523362167,1.7516517202495612,2.7752752170954618,0.0,0.9452540428496763,0.9452540428496763,2.235311401402078,0.7973692362928889,3.1536257608600318,3.319421809701546,1.5211859830417787,3.8972899700408115,3.8972899700408115,2.581701594237417,2.581701594237417]},"tiers":[{"tier":1,"rank":1,"sector":"N","name":"Administrative and support service activities","share":0.13141065249593908,"cum_share":0.13141065249593908},{"tier":1,"rank":2,"sector":"G","name":"Wholesale and retail trade; repair of motor vehicles and motorcycles","share":0.12653078864583317,"cum_share":0.25794144114177225},{"tier":1,"rank":3,"sector":"C20","name":"Manufacture of chemicals and chemical products","share":0.12212779853480936,"cum_share":0.3800692396765816},{"tier":1,"rank":4,"sector":"M","name":"Professional, scientific and technical activities","share":0.1125633767238861,"cum_share":0.49263261640046774},{"tier":2,"rank":1,"sector":"M","name":"Professional, scientific and technical activities","share":0.11255286298686124,"cum_share":0.11255286298686124},{"tier":2,"rank":2,"sector":"G","name":"Wholesale and retail trade; repair of motor vehicles and motorcycles","share":0.09539307705004302,"cum_share":0.20794594003690425},{"tier":2,"rank":3,"sector":"N","name":"Administrative and support service activities","share":0.07721267491205233,"cum_share":0.28515861494895656},{"tier":2,"rank":4,"sector":"C20","name":"Manufacture of chemicals and chemical products","share":0.07134896157620926,"cum_share":0.35650757652516585},{"tier":3,"rank":1,"sector":"M","name":"Professional, scientific and technical activities","share":0.1028322537833237,"cum_share":0.1028322537833237},{"tier":3,"rank":2,"sector":"G","name":"Wholesale and retail trade; repair of motor vehicles and motorcycles","share":0.0851229890014524,"cum_share":0.1879552427847761},{"tier":3,"rank":3,"sector":"N","name":"Administrative and support service activities","share":0.06597481819665647,"cum_share":0.25393006098143256},{"tier":3,"rank":4,"sector":"J62_63","name":"Computer programming and information service activities","share":0.06388614501149141,"cum_share":0.317816205992924}],"contributions":[{"sector":"M","name":"Professional, scientific and technical activities","share_sum":0.327948493494071,"share_norm":0.2810289174454055},{"sector":"G","name":"Wholesale and retail trade; repair of motor vehicles and motorcycles","share_sum":0.3070468546973286,"share_norm":0.26311767516067885},{"sector":"N","name":"Administrative and support service activities","share_sum":0.2745981456046479,"share_norm":0.23531140140207776},{"sector":"C20","name":"Manufacture of chemicals and chemical products","share_sum":0.1934767601110186,"share_norm":0.1657960488415141},{"sector":"J62_63","name":"Computer programming and information service activities","share_sum":0.06388614501149141,"share_norm":0.0547459571503237}]},{"id":"EX03","name":"Example Steelworks","isic":"2410","country":"SWE","weight":0.15,"focal":"SWE_C24A","sector":"C24A","sector_name":"Manufacture of basic iron and steel","captured_share_sum":1.2797009723341428,"coverage":[0.6267463319040989,0.35370623741562435,0.2992484030144196],"totals":{"pressure":{"cumulative":356,"maximum":5,"weighted":38.14237548349601,"weighted_norm":29.805693914512908},"dependency":{"cumulative":467,"maximum":5,"weighted":48.02705169490512,"weighted_norm":37.52990169828892}},"scores":{"cumulative":[45,19,41,18,40,2,0,48,16,33,28,36,30,6,5,21,33,23,0,14,8,23,46,6,23,37,0,12,15,24,4,37,43,17,25,25,10,10],"maximum":[5,5,4,5,4,1,0,5,5,3,4,3,5,3,2,5,3,5,0,3,2,3,5,3,4,4,0,1,2,2,2,4,4,5,5,5,5,5],"weighted":[5.058340046169089,1.8364935931852877,4.51719524285244,1.7447676275815127,4.425469277248665,0.1548870413169236,0.0,5.3501746100193746,1.9555232355631644,3.547268353152144,2.8977409171927597,3.8391029170024287,2.8154126222122224,0.46466112395077086,0.4015000482376223,2.2509107137790414,3.5451849708483913,2.559215264351049,0.0,1.3118187765903615,0.6933346120879071,2.649658378210222,4.808415956460811,0.46466112395077086,2.3163418521131787,4.131551331094627,0.0,1.279700972334143,1.5736189184881804,2.559401944668286,0.3097740826338472,3.9287455003024516,4.66999890186561,2.092470758096526,2.2336080258360425,2.2336080258360425,0.774435206584618,0.774435206584618],"weighted_norm":[3.9527515845696377,1.4350958801223452,3.5298834184779806,1.363418224492789,3.4582057628484244,0.12103377637856559,0.0,4.180800613334527,1.5281095176448436,2.771950971235112,2.2643890876376784,3.0,2.200055077771004,0.3631013291356968,0.31374520838668757,1.758934909358892,2.7703229484791763,1.9998541219227988,0.0,1.0250978978297067,0.5417942371515762,2.0705293154363327,3.7574527646801577,0.3631013291356968,1.8100649309410375,3.2285287113276,0.0,1.0000000000000002,1.229677051520824,2.0000000000000004,0.24206755275713118,3.0700496328736215,3.6492891721006107,1.635124770031167,1.7454140257172712,1.7454140257172712,0.6051688818928279,0.6051688818928279]},"tiers":[{"tier":1,"rank":1,"sector":"C24A","name":"Manufacture of basic iron and steel","share":0.26904660592130203,"cum_share":0.26904660592130203},{"tier":1,"rank":2,"sector":"B06","name":"Extraction of crude petroleum and natural gas","share":0.16312709945405493,"cum_share":0.43217370537535693},{"tier":1,"rank":3,"sector":"G","name":"Wholesale and retail trade; repair of motor vehicles and motorcycles","share":0.10284666092496687,"cum_share":0.5350203663003238},{"tier":1,"rank":4,"sector":"E","name":"Water supply; sewerage, waste management and remediation activities","share":0.09172596560377512,"cum_share":0.6267463319040989},{"tier":2,"rank":1,"sector":"C24A","name":"Manufacture of basic iron and steel","share":0.11529961940576612,"cum_share":0.11529961940576612},{"tier":2,"rank":2,"sector":"G","name":"Wholesale and retail trade; repair of motor vehicles and motorcycles","share":0.09750398519105101,"cum_share":0.21280360459681713},{"tier":2,"rank":3,"sector":"B06","name":"Extraction of crude petroleum and natural gas","share":0.07191923029801696,"cum_share":0.2847228348948341},{"tier":2,"rank":4,"sector":"M","name":"Professional, scientific and technical activities","share":0.0689834025207903,"cum_share":0.35370623741562435},{"tier":3,"rank":1,"sector":"G","name":"Wholesale and retail trade; repair of motor vehicles and motorcycles","share":0.091483917734267,"cum_share":0.091483917734267},{"tier":3,"rank":2,"sector":"M","name":"Professional, scientific and technical activities","share":0.0859036387961333,"cum_share":0.1773875565304003},{"tier":3,"rank":3,"sector":"C24A","name":"Manufacture of basic iron and steel","share":0.06298923008205369,"cum_share":0.24037678661245399},{"tier":3,"rank":4,"sector":"B06","name":"Extraction of crude petroleum and natural gas","share":0.05887161640196559,"cum_share":0.2992484030144196}],"contributions":[{"sector":"C24A","name":"Manufacture of basic iron and steel","share_sum":0.44733545540912184,"share_norm":0.34956248770616544},{"sector":"B06","name":"Extraction of crude petroleum and natural gas","share_sum":0.2939179461540375,"share_norm":0.22967705152082396},{"sector":"G","name":"Wholesale and retail trade; repair of motor vehicles and motorcycles","share_sum":0.2918345638502849,"share_norm":0.22804902876488858},{"sector":"M","name":"Professional, scientific and technical activities","share_sum":0.1548870413169236,"share_norm":0.12103377637856558},{"sector":"E","name":"Water supply; sewerage, waste management and remediation activities","share_sum":0.09172596560377512,"share_norm":0.07167765562955634}]},{"id":"EX04","name":"Example Software","isic":"6201","country":"USA","weight":0.15,"focal":"USA_J62_63","sector":"J62_63","sector_name":"Computer programming and information service activities","captured_share_sum":1.59950742396283,"coverage":[0.6915426100704148,0.48479950719966936,0.4231653066927457],"totals":{"pressure":{"cumulative":254,"maximum":5,"weighted":35.22109971139935,"weighted_norm":22.01996638698804},"dependency":{"cumulative":487,"maximum":5,"weighted":71.21500818858294,"weighted_norm":44.523086996461394}},"scores":{"cumulative":[29,6,27,11,20,6,6,28,15,24,34,28,20,18,6,12,31,24,9,12,18,22,28,9,21,23,0,8,8,27,9,28,27,12,35,40,30,30],"maximum":[3,2,3,3,3,1,2,3,4,3,3,3,5,3,2,2,4,5,3,3,3,4,5,3,3,3,0,1,1,3,2,4,4,3,5,5,5,5],"weighted":[3.927870545806266,0.8706844148483048,3.6435342701792277,1.5995401127289113,2.7195162829994657,0.9561165934044981,0.8706844148483048,3.716303188165881,2.2621432156769554,3.4518580266201964,4.643807221085768,3.801735366722074,2.7573060583134925,2.868349780213494,1.0415487719606913,1.9122331868089961,4.2565129198014215,3.739034195061799,1.3060266222724572,1.826801008252803,2.723035017505671,3.0858313802086537,3.839525142036101,1.562323157941037,2.99096622479148,3.154858490423618,0.0,1.1108316442072197,1.1108316442072197,3.634357055349812,1.4768909793848437,3.8303479272066854,3.757579009220032,1.68148624554498,5.190313631102835,5.554158221036099,4.78058296702249,4.78058296702249],"weighted_norm":[2.45567509532081,0.5443453414496551,2.277910196347984,1.0000204367704655,1.7002211069841604,0.597756896329802,0.5443453414496551,2.3234047760520067,1.4142749085042847,2.1580756518579385,2.903273314968798,2.3768163309321535,1.7238469900203277,1.7932706889894061,0.651168451209949,1.195513792659604,2.661139833446835,2.337616030439061,0.8165180121744826,1.1421022377794572,1.7024209933075936,1.9292385480546312,2.400442213968321,0.9767526768149236,1.8699295670546292,1.972393777708988,0.0,0.6944835813610039,0.6944835813610039,2.272172670724827,0.9233411219347766,2.3947046883451644,2.3492101086411417,1.0512525420976446,3.2449450082849065,3.4724179068050196,2.9887844816490103,2.9887844816490103]},"tiers":[{"tier":1,"rank":1,"sector":"N","name":"Administrative and support service activities","share":0.2129950223271305,"cum_share":0.2129950223271305},{"tier":1,"rank":2,"sector":"M","name":"Professional, scientific and technical activities","share":0.21048524586272063,"cum_share":0.42348026818985113},{"tier":1,"rank":3,"sector":"J62_63","name":"Computer programming and information service activities","share":0.19529342389391086,"cum_share":0.618773692083762},{"tier":1,"rank":4,"sector":"L","name":"Real estate activities","share":0.07276891798665289,"cum_share":0.6915426100704148},{"tier":2,"rank":1,"sector":"M","name":"Professional, scientific and technical activities","share":0.17049912941026882,"cum_share":0.17049912941026882},{"tier":2,"rank":2,"sector":"N","name":"Administrative and support service activities","share":0.1269910033909124,"cum_share":0.2974901328011812},{"tier":2,"rank":3,"sector":"J62_63","name":"Computer programming and information service activities","share":0.09822006656254308,"cum_share":0.39571019936372426},{"tier":2,"rank":4,"sector":"K","name":"Financial and insurance activities","share":0.0890893078359451,"cum_share":0.48479950719966936},{"tier":3,"rank":1,"sector":"M","name":"Professional, scientific and technical activities","share":0.13979001070735622,"cum_share":0.13979001070735622},{"tier":3,"rank":2,"sector":"K","name":"Financial and insurance activities","share":0.1060729814632111,"cum_share":0.24586299217056734},{"tier":3,"rank":3,"sector":"N","name":"Administrative and support service activities","share":0.09535618170610952,"cum_share":0.3412191738766769},{"tier":3,"rank":4,"sector":"G","name":"Wholesale and retail trade; repair of motor vehicles and motorcycles","share":0.08194613281606881,"cum_share":0.4231653066927457}],"contributions":[{"sector":"M","name":"Professional, scientific and technical activities","share_sum":0.5207743859803456,"share_norm":0.3255842256049745},{"sector":"N","name":"Administrative and support service activities","share_sum":0.4353422074241524,"share_norm":0.27217267072482754},{"sector":"J62_63","name":"Computer programming and information service activities","share_sum":0.2935134904564539,"share_norm":0.18350242459598282},{"sector":"K","name":"Financial and insurance activities","share_sum":0.1951622892991562,"share_norm":0.12201399404301325},{"sector":"G","name":"Wholesale and retail trade; repair of motor vehicles and motorcycles","share_sum":0.08194613281606881,"share_norm":0.05123210532717922},{"sector":"L","name":"Real estate activities","share_sum":0.07276891798665289,"share_norm":0.04549457970402263}]},{"id":"EX05","name":"Example Apparel","isic":"1410","country":"VNM","weight":0.15,"focal":"VNM_C13T15","sector":"C13T15","sector_name":"Manufacture of textiles, wearing apparel, leather and related products","captured_share_sum":1.7081642942094315,"coverage":[0.7304448828031237,0.5408654127656733,0.43685399864063423],"totals":{"pressure":{"cumulative":372,"maximum":5,"weighted":47.951161329676694,"weighted_norm":28.07175017779501},"dependency":{"cumulative":633,"maximum":5,"weighted":79.83876298244162,"weighted_norm":46.739510510253595}},"scores":{"cumulative":[39,12,36,0,39,12,0,48,39,39,33,45,30,9,15,27,39,33,15,21,18,27,45,15,24,45,15,12,12,33,15,45,48,30,30,15,30,15],"maximum":[5,4,4,0,4,4,0,5,5,5,5,5,5,3,5,3,5,5,5,3,4,3,5,5,5,5,5,1,1,5,5,5,5,5,5,5,5,5],"weighted":[5.418797187969176,1.0598358448091219,4.5259744338265815,0.0,5.3894518438305745,1.0598358448091219,0.0,6.835617406063928,5.371947416596781,5.366026958144377,4.2112054720257035,5.9457548811475345,2.7667140404537918,0.7948768836068414,1.324794806011402,4.25934134196286,4.790933395028862,4.789259264367421,1.324794806011402,3.1045198558441873,2.211697101701593,4.253420883510456,5.966219537607531,1.324794806011402,2.768000139018553,5.9457548811475345,1.324794806011402,1.7081642942094315,1.7081642942094315,4.2112054720257035,1.324794806011402,5.942794651921333,6.2341387280360125,3.3506882912479137,2.7667140404537918,1.4419192344423897,5.642181856031367,1.324794806011402],"weighted_norm":[3.1722927392514615,0.6204531077027533,2.6496130665939734,0.0,3.1551132769256887,0.6204531077027533,0.0,4.001732988586776,3.1448657689470165,3.141399791773466,2.4653398307770646,3.4807863045160627,1.619700195017995,0.465339830777065,0.7755663846284415,2.493519713766268,2.8047263435196617,2.8037462676176443,0.7755663846284415,1.817459752769867,1.2947800801123792,2.490053736592717,3.49276680108151,0.7755663846284415,1.620453107702753,3.4807863045160627,0.7755663846284415,1.0000000000000002,1.0000000000000002,2.4653398307770646,0.7755663846284415,3.4790533159292876,3.6496130665939734,1.9615726090321257,1.619700195017995,0.8441338103895536,3.3030674362870163,0.7755663846284415]},"tiers":[{"tier":1,"rank":1,"sector":"C13T15","name":"Manufacture of textiles, wearing apparel, leather and related products","share":0.47048710705022095,"cum_share":0.47048710705022095},{"tier":1,"rank":2,"sector":"G","name":"Wholesale and retail trade; repair of motor vehicles and motorcycles","share":0.10936270849621618,"cum_share":0.5798498155464371},{"tier":1,"rank":3,"sector":"C20","name":"Manufacture of chemicals and chemical products","share":0.07989548252132765,"cum_share":0.6597452980677647},{"tier":1,"rank":4,"sector":"A01","name":"Agriculture and hunting","share":0.07069958473535896,"cum_share":0.7304448828031237},{"tier":2,"rank":1,"sector":"C13T15","name":"Manufacture of textiles, wearing apparel, leather and related products","share":0.24657829193180683,"cum_share":0.24657829193180683},{"tier":2,"rank":2,"sector":"C20","name":"Manufacture of chemicals and chemical products","share":0.10580341696309557,"cum_share":0.3523817088949024},{"tier":2,"rank":3,"sector":"A01","name":"Agriculture and hunting","share":0.09520245528579686,"cum_share":0.44758416418069924},{"tier":2,"rank":4,"sector":"G","name":"Wholesale and retail trade; repair of motor vehicles and motorcycles","share":0.09328124858497414,"cum_share":0.5408654127656733},{"tier":3,"rank":1,"sector":"C13T15","name":"Manufacture of textiles, wearing apparel, leather and related products","share":0.1464120110219652,"cum_share":0.1464120110219652},{"tier":3,"rank":2,"sector":"C20","name":"Manufacture of chemicals and chemical products","share":0.10564517663025684,"cum_share":0.252057187652222},{"tier":3,"rank":3,"sector":"A01","name":"Agriculture and hunting","share":0.09905692118112461,"cum_share":0.3511141088333466},{"tier":3,"rank":4,"sector":"G","name":"Wholesale and retail trade; repair of motor vehicles and motorcycles","share":0.08573988980728761,"cum_share":0.43685399864063423}],"contributions":[{"sector":"C13T15","name":"Manufacture of textiles, wearing apparel, leather and related products","share_sum":0.863477410003993,"share_norm":0.505500210331715},{"sector":"C20","name":"Manufacture of chemicals and chemical products","share_sum":0.29134407611468005,"share_norm":0.17055975066468604},{"sector":"G","name":"Wholesale and retail trade; repair of motor vehicles and motorcycles","share_sum":0.28838384688847796,"share_norm":0.1688267620779107},{"sector":"A01","name":"Agriculture and hunting","share_sum":0.26495896120228046,"share_norm":0.1551132769256883}]},{"id":"EX06","name":"Example Logistics","isic":"5210","country":"NLD","weight":0.1,"focal":"NLD_H52","sector":"H52","sector_name":"Warehousing and support activities for transportation","captured_share_sum":1.5465147281628284,"coverage":[0.676117833899115,0.48986289729669125,0.38053399696702217],"totals":{"pressure":{"cumulative":339,"maximum":5,"weighted":43.07471004654863,"weighted_norm":27.852764194311263},"dependency":{"cumulative":567,"maximum":5,"weighted":62.55658369335349,"weighted_norm":40.45004069742495}},"scores":{"cumulative":[27,12,36,27,27,6,6,30,33,30,33,30,42,27,6,12,42,24,9,15,21,27,39,9,27,27,0,12,6,27,9,36,36,21,30,45,30,30],"maximum":[3,2,4,3,3,1,2,3,4,3,3,3,5,3,2,2,4,5,3,3,3,4,4,3,3,3,0,1,1,3,2,3,3,3,5,5,5,5],"weighted":[3.1085746442585807,1.5217075368410242,4.750056341417439,3.8051541935596127,3.481671610230901,0.5314528026307774,0.5066456113089732,3.7349944158853874,4.33660699619039,3.7598016072071916,4.0131244128616785,3.7598016072071916,5.765118266949489,2.760284869608065,0.5562599939525816,1.0629056052615549,5.281509144048216,2.1010040192013055,0.7599684169634598,1.426740567844995,2.331290336448092,3.0837674529367765,5.265963956115291,0.8343899909288723,3.1085746442585807,3.346352261980143,0.0,1.5465147281628284,0.5314528026307774,3.346352261980143,0.8095827996070682,4.639544184488485,4.639544184488485,2.5523146503059992,2.6572640131538874,4.600474782680108,2.6572640131538874,2.6572640131538874],"weighted_norm":[2.0100517555053554,0.9839592919032375,3.0714588454390195,2.460470711507494,2.2513019416031876,0.3436454842315748,0.32760477613481215,2.4151043296705934,2.804116195739069,2.4311450377673562,2.5949474258347625,2.4311450377673562,3.727813361207444,1.7848422775042867,0.35968619232833754,0.6872909684631496,3.415104329670594,1.3585412288295367,0.49140716420221825,0.9225522019695744,1.5074478722989808,1.994011047408593,3.405052574165238,0.5395292884925063,2.0100517555053554,2.163802388067406,0.0,1.0000000000000002,0.3436454842315748,2.163802388067406,0.5234885803957436,3.0,3.0,1.6503655631770182,1.7182274211578743,2.9747371291738105,1.7182274211578743,1.7182274211578743]},"tiers":[{"tier":1,"rank":1,"sector":"H52","name":"Warehousing and support activities for transportation","share":0.36853758564444444,"cum_share":0.36853758564444444},{"tier":1,"rank":2,"sector":"H49","name":"Land transport and transport via pipelines","share":0.1557989592619048,"cum_share":0.5243365449063493},{"tier":1,"rank":3,"sector":"N","name":"Administrative and support service activities","share":0.08530992807032678,"cum_share":0.6096464729766761},{"tier":1,"rank":4,"sector":"M","name":"Professional, scientific and technical activities","share":0.06647136092243885,"cum_share":0.676117833899115},{"tier":2,"rank":1,"sector":"H52","name":"Warehousing and support activities for transportation","share":0.1638823845228221,"cum_share":0.1638823845228221},{"tier":2,"rank":2,"sector":"H49","name":"Land transport and transport via pipelines","share":0.1365559779578293,"cum_share":0.3004383624806514},{"tier":2,"rank":3,"sector":"M","name":"Professional, scientific and technical activities","share":0.10132460161013494,"cum_share":0.4017629640907864},{"tier":2,"rank":4,"sector":"N","name":"Administrative and support service activities","share":0.08809993320590488,"cum_share":0.48986289729669125},{"tier":3,"rank":1,"sector":"M","name":"Professional, scientific and technical activities","share":0.11033403444371702,"cum_share":0.11033403444371702},{"tier":3,"rank":2,"sector":"H49","name":"Land transport and transport via pipelines","share":0.09628721668551009,"cum_share":0.2066212511292271},{"tier":3,"rank":3,"sector":"H52","name":"Warehousing and support activities for transportation","share":0.09399980145954016,"cum_share":0.30062105258876726},{"tier":3,"rank":4,"sector":"N","name":"Administrative and support service activities","share":0.07991294437825494,"cum_share":0.38053399696702217}],"contributions":[{"sector":"H52","name":"Warehousing and support activities for transportation","share_sum":0.6264197716268067,"share_norm":0.4050525741652379},{"sector":"H49","name":"Land transport and transport via pipelines","share_sum":0.3886421539052442,"share_norm":0.2513019416031873},{"sector":"M","name":"Professional, scientific and technical activities","share_sum":0.2781299969762908,"share_norm":0.17984309616416874},{"sector":"N","name":"Administrative and support service activities","share_sum":0.2533228056544866,"share_norm":0.16380238806740607}]}]}</script>
+<script>
+(function () {
+  "use strict";
+
+  var DATA = JSON.parse(document.getElementById("vcmap-data").textContent);
+  var DIMS = DATA.dimensions;
+  var ASSETS = DATA.assets;
+  var current = 0;
+
+  function $(id) { return document.getElementById(id); }
+
+  function esc(s) {
+    return String(s === null || s === undefined ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function num(v, d) {
+    if (v === null || v === undefined || isNaN(v)) { return "-"; }
+    return Number(v).toFixed(d === undefined ? 2 : d);
+  }
+
+  function pct(v) { return v === null || v === undefined ? "-" : (v * 100).toFixed(1) + "%"; }
+
+  function dimRows(asset, kind) {
+    var s = asset.scores;
+    var rows = [];
+    DIMS.forEach(function (d, i) {
+      if (d.kind !== kind) { return; }
+      rows.push({
+        label: d.label,
+        order: i,
+        cumulative: s.cumulative[i],
+        maximum: s.maximum[i],
+        weighted: s.weighted[i],
+        weighted_norm: s.weighted_norm[i]
+      });
+    });
+    return rows;
+  }
+
+  function sorted(rows) {
+    var out = rows.slice();
+    if ($("sort-select").value === "score") {
+      out.sort(function (a, b) {
+        return (b.weighted_norm - a.weighted_norm) || (b.maximum - a.maximum) || (a.order - b.order);
+      });
+    }
+    return out;
+  }
+
+  function drawChart(el, rows, kind) {
+    var W = Math.max(el.clientWidth || 640, 280);
+    var narrow = W < 640;
+    var labelW = narrow ? 0 : 300;
+    var left = narrow ? 4 : labelW + 10;
+    var right = narrow ? 52 : 64;
+    var plotW = Math.max(W - left - right, 80);
+    var top = 22;
+    var rowH = narrow ? 44 : 28;
+    var barH = 14;
+    var H = top + rows.length * rowH + 4;
+
+    function x(v) { return left + plotW * Math.min(Math.max(v, 0), 5) / 5; }
+
+    var s = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' +
+      esc(kind === "pressure" ? "Pressures" : "Dependencies") + ' bar chart">';
+    for (var t = 0; t <= 5; t++) {
+      s += '<line class="grid" x1="' + x(t) + '" x2="' + x(t) + '" y1="' + (top - 4) + '" y2="' + (H - 4) + '"/>';
+      s += '<text class="tick" x="' + x(t) + '" y="12" text-anchor="middle">' + t + "</text>";
+    }
+    rows.forEach(function (r, i) {
+      var y0 = top + i * rowH;
+      var by = narrow ? y0 + 20 : y0 + (rowH - barH) / 2;
+      var tip = r.label + ": weighted (normalised) " + num(r.weighted_norm) + ", maximum " + r.maximum +
+        ", cumulative " + r.cumulative + ", weighted " + num(r.weighted, 3);
+      s += '<g class="row"><title>' + esc(tip) + "</title>";
+      if (narrow) {
+        s += '<text class="lab" x="' + left + '" y="' + (y0 + 13) + '">' + esc(r.label) + "</text>";
+      } else {
+        s += '<text class="lab" x="' + labelW + '" y="' + (by + barH - 3) + '" text-anchor="end">' + esc(r.label) + "</text>";
+      }
+      s += '<rect class="track" x="' + left + '" y="' + by + '" width="' + plotW + '" height="' + barH + '" rx="3"/>';
+      s += '<rect class="bar ' + kind + '" x="' + left + '" y="' + by + '" width="' + (x(r.weighted_norm) - left) +
+        '" height="' + barH + '" rx="3"/>';
+      if (r.maximum > 0) {
+        s += '<line class="marker" x1="' + x(r.maximum) + '" x2="' + x(r.maximum) + '" y1="' + (by - 3) +
+          '" y2="' + (by + barH + 3) + '"/>';
+      }
+      s += '<text class="val" x="' + (Math.max(x(r.weighted_norm), x(r.maximum)) + 8) + '" y="' + (by + barH - 3) + '">' +
+        num(r.weighted_norm) + "</text>";
+      s += "</g>";
+    });
+    s += "</svg>";
+    el.innerHTML = s;
+  }
+
+  function renderCharts() {
+    var a = ASSETS[current];
+    drawChart($("chart-pressure"), sorted(dimRows(a, "pressure")), "pressure");
+    drawChart($("chart-dependency"), sorted(dimRows(a, "dependency")), "dependency");
+  }
+
+  function renderAssetCard(a) {
+    var cov = a.coverage.map(function (c, i) { return "tier " + (i + 1) + ": " + num(c, 3); }).join(" | ");
+    var facts = [
+      ["Asset", a.id],
+      ["Name", a.name],
+      ["ISIC code", a.isic],
+      ["Country", a.country],
+      ["Focal column", a.focal],
+      ["Focal sector", a.sector_name],
+      ["Captured share sum", num(a.captured_share_sum, 4)],
+      ["Coverage by tier", cov]
+    ];
+    if (a.weight !== null && a.weight !== undefined) { facts.push(["Weight", a.weight]); }
+    $("asset-card").innerHTML = '<h2>' + esc(a.id) + " - " + esc(a.name) + "</h2>" +
+      '<dl class="facts">' + facts.map(function (p) {
+        return "<div><dt>" + esc(p[0]) + "</dt><dd>" + esc(p[1]) + "</dd></div>";
+      }).join("") + "</dl>";
+  }
+
+  function renderKpis(a) {
+    var items = [
+      ["pressure", "Pressures"],
+      ["dependency", "Dependencies"]
+    ];
+    $("kpis").innerHTML = items.map(function (it) {
+      var t = a.totals[it[0]];
+      return '<div class="kpi-group ' + it[0] + '"><h3>' + it[1] + '</h3><div class="kpi-grid">' +
+        '<div><div class="v">' + num(t.cumulative, 0) + '</div><div class="l">Total cumulative</div></div>' +
+        '<div><div class="v">' + num(t.maximum, 0) + '</div><div class="l">Highest maximum</div></div>' +
+        '<div><div class="v">' + num(t.weighted, 2) + '</div><div class="l">Total weighted</div></div>' +
+        '<div><div class="v">' + num(t.weighted_norm, 2) + '</div><div class="l">Total weighted (normalised)</div></div>' +
+        "</div></div>";
+    }).join("");
+  }
+
+  function renderDimTable(a) {
+    var h = '<table><thead><tr><th>Dimension</th><th class="n">Cumulative</th><th class="n">Maximum</th>' +
+      '<th class="n">Weighted</th><th class="n">Weighted (normalised)</th></tr></thead><tbody>';
+    [["pressure", "Pressures"], ["dependency", "Dependencies"]].forEach(function (g) {
+      h += '<tr class="group"><td colspan="5">' + g[1] + "</td></tr>";
+      dimRows(a, g[0]).forEach(function (r) {
+        h += "<tr><td>" + esc(r.label) + '</td><td class="n">' + r.cumulative + '</td><td class="n">' + r.maximum +
+          '</td><td class="n">' + num(r.weighted, 3) + '</td><td class="n">' + num(r.weighted_norm, 3) + "</td></tr>";
+      });
+      var t = a.totals[g[0]];
+      h += '<tr class="total"><td>Total ' + g[1].toLowerCase() + '</td><td class="n">' + t.cumulative +
+        '</td><td class="n">' + t.maximum + '</td><td class="n">' + num(t.weighted, 3) +
+        '</td><td class="n">' + num(t.weighted_norm, 3) + "</td></tr>";
+    });
+    $("dim-table").innerHTML = h + "</tbody></table>";
+  }
+
+  function renderTiers(a) {
+    if (!a.tiers.length) {
+      $("tier-table").innerHTML = '<p class="empty">No supplier rows for this asset. See the warnings below.</p>';
+      return;
+    }
+    var h = '<table><thead><tr><th>Tier</th><th class="n">Rank</th><th>Sector</th><th>Sector name</th>' +
+      '<th class="n">Share</th><th class="n">Cumulative share</th></tr></thead><tbody>';
+    a.tiers.forEach(function (r) {
+      h += "<tr><td>" + r.tier + '</td><td class="n">' + r.rank + "</td><td>" + esc(r.sector) + "</td><td>" + esc(r.name) +
+        '</td><td class="n share-cell">' + pct(r.share) + '<span class="share" style="width:' +
+        Math.round(Math.min(Math.max(r.share, 0), 1) * 80) + 'px"></span></td><td class="n">' + pct(r.cum_share) + "</td></tr>";
+    });
+    $("tier-table").innerHTML = h + "</tbody></table>";
+  }
+
+  function renderContrib(a) {
+    if (!a.contributions.length) {
+      $("contrib-table").innerHTML = '<p class="empty">No contributions for this asset.</p>';
+      return;
+    }
+    var h = '<table><thead><tr><th>Sector</th><th>Sector name</th><th class="n">Share sum</th>' +
+      '<th class="n">Share (normalised)</th></tr></thead><tbody>';
+    a.contributions.forEach(function (r) {
+      h += "<tr><td>" + esc(r.sector) + "</td><td>" + esc(r.name) + '</td><td class="n">' + num(r.share_sum, 4) +
+        '</td><td class="n share-cell">' + pct(r.share_norm) + '<span class="share" style="width:' +
+        Math.round(Math.min(Math.max(r.share_norm, 0), 1) * 80) + 'px"></span></td></tr>';
+    });
+    $("contrib-table").innerHTML = h + "</tbody></table>";
+  }
+
+  function renderAsset() {
+    var a = ASSETS[current];
+    renderAssetCard(a);
+    renderKpis(a);
+    renderCharts();
+    renderDimTable(a);
+    renderTiers(a);
+    renderContrib(a);
+  }
+
+  function init() {
+    var m = DATA.meta;
+    $("run-line").textContent = "OECD ICIO " + m.year + " | " + m.tiers + " tiers | " + m.selection + " | " + m.scope;
+    $("method-run").textContent = "This run: " + m.selection + "; " + m.scope + "; ICIO year " + m.year + ".";
+    $("version-line").textContent = "Built with vcmap " + m.version + ".";
+
+    var sel = $("asset-select");
+    sel.innerHTML = ASSETS.map(function (a, i) {
+      return '<option value="' + i + '">' + esc(a.id) + " - " + esc(a.name) + "</option>";
+    }).join("");
+    sel.addEventListener("change", function () { current = parseInt(sel.value, 10) || 0; renderAsset(); });
+    $("sort-select").addEventListener("change", renderCharts);
+
+    $("warnings").innerHTML = DATA.warnings.length
+      ? DATA.warnings.map(function (w) { return '<p class="warn">' + esc(w) + "</p>"; }).join("")
+      : '<p class="muted">No warnings.</p>';
+
+    if (!ASSETS.length) {
+      $("asset-card").innerHTML = '<p class="empty">No assets in this run.</p>';
+      return;
+    }
+    renderAsset();
+
+    var timer = null;
+    window.addEventListener("resize", function () {
+      if (timer) { window.clearTimeout(timer); }
+      timer = window.setTimeout(renderCharts, 120);
+    });
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>

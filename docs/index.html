@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Value chain mapping, by Edmond Badran</title>
+<meta name="description" content="Edmond Badran maps company value chains with OECD input-output tables. Follow an animated example, explore 3,879 industries, or use the open-source Python tool.">
+<meta name="theme-color" content="#e4eff3">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://edmondbadran.github.io/Value-Chain-Mapping/">
+<meta property="og:title" content="Tracing a food company’s supply chain, three steps back">
+<meta property="og:description" content="An animated value chain by Edmond Badran, traced across 80 economies with OECD input-output tables. Explore 3,879 industries.">
+<meta property="og:image" content="https://edmondbadran.github.io/Value-Chain-Mapping/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Supplies flowing through three steps of suppliers to a French food company">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23e4eff3'/%3E%3Cpath d='M4 8C18 8 16 16 28 16M4 24C18 24 16 16 28 16' stroke='%23a8156c' stroke-width='4' fill='none'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="chain.css">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#explore">Skip to the explorer</a>
+<header class="top">
+  <a href="https://github.com/EdmondBadran">Edmond Badran</a>
+  <nav aria-label="Page">
+    <a href="#explore">Explore</a>
+    <a href="#yours">Use the tool</a>
+    <a href="https://github.com/EdmondBadran/Value-Chain-Mapping">Code</a>
+  </nav>
+</header>
+
+<main>
+<section class="story" aria-label="A sample value chain, step by step">
+  <div class="stage">
+    <canvas id="story" role="img" aria-label="Animated flow of supplies to a French food company from its direct suppliers, their suppliers, and a third step. The text beside it gives the figures."></canvas>
+    <div class="progress" id="progress" role="group" aria-label="Steps of the story"></div>
+    <div class="stage-foot">
+      <p class="key" id="story-key"></p>
+      <button type="button" id="story-pause">Pause motion</button>
+    </div>
+  </div>
+  <div class="steps">
+    <div class="step hero" data-upto="3">
+      <h1>Tracing a food company’s supply chain, three steps back</h1>
+      <p class="lead">Every company depends on suppliers, and those suppliers depend on others. This example shows who they are and where they are.</p>
+      <ul class="read">
+        <li><i style="background:var(--home)"></i>Orange: supplied from France</li>
+        <li><i style="background:var(--abroad)"></i>Pink: supplied from abroad</li>
+        <li><i class="bar"></i>Taller bars: more money spent</li>
+      </ul>
+      <p>Supplies flow from left to right, towards the company. Scroll to follow each step, or point at a bar to trace its links.</p>
+      <p class="nda">I’m Edmond Badran, and I map value chains. I developed this method while working for a financial institution. That work is covered by an NDA, so this example uses an invented company and public data.</p>
+    </div>
+    <div class="step" data-upto="0">
+      <h2>Start with the company</h2>
+      <p>Maison Exemple is an invented food producer in France. For every $1.00 of sales, it spends <b data-check="inputs:1">$0.78</b> on goods and services from suppliers.</p>
+      <details><summary>Where does this figure come from?</summary>
+        <p>From public statistics. Multi-regional input-output (MRIO) tables record what every industry buys from every other, across 80 economies. They show what an average French food producer buys. That average stands in for the company until real supplier data is available.</p></details>
+    </div>
+    <div class="step" data-upto="1">
+      <h2>Its direct suppliers are mostly in France</h2>
+      <p>Farming is the largest supplier sector. Only <b data-check="foreign:1">19%</b> of the company’s purchases come from abroad.</p>
+      <details><summary>Who are the other suppliers?</summary>
+        <p>Farming provides <b data-check="share:1:A01">25%</b> of purchases, followed by wholesale and retail, other food producers, and professional services. “Other sectors” combines the smaller ones. Analysts call direct suppliers tier 1.</p></details>
+    </div>
+    <div class="step" data-upto="2">
+      <h2>Those suppliers have suppliers of their own</h2>
+      <p>A farm buys feed, fuel and repairs. At this second step, <b data-check="foreign:2">36%</b> of purchases come from abroad.</p>
+      <details><summary>How is the second step calculated?</summary>
+        <p>The same tables show what each supplier’s industry buys. Weighting those purchases by how much the company spends with each supplier gives the second step, known as tier 2.</p></details>
+    </div>
+    <div class="step" data-upto="3">
+      <h2>By the third step, half comes from abroad</h2>
+      <p>The share is now <b data-check="foreign:3">49%</b>. A review of direct suppliers alone would miss this.</p>
+      <details><summary>Does that mean half the chain is foreign?</summary>
+        <p>No. That share applies only to the third step, where the amounts are smaller. For every $1.00 of sales, purchases fall from <b data-check="inputs:1">$0.78</b> to <b data-check="inputs:2">$0.44</b> to <b data-check="inputs:3">$0.25</b>. Across all three steps, <b data-check="foreignall">29%</b> comes from abroad.</p></details>
+    </div>
+    <div class="step" data-upto="3" data-view="map">
+      <h2>Where the foreign suppliers are</h2>
+      <p><b data-check="topforeign">Germany</b> is the largest foreign supplier. Thicker lines show larger purchases across a border.</p>
+      <details><summary>How to read the map</summary>
+        <p>Each circle is an economy, sized by its total output. A deeper pink means it supplies more to this chain. Circles are moved apart so that small countries stay visible, and only the largest routes are drawn.</p></details>
+    </div>
+    <div class="step" data-upto="3" data-rate="Area of land use">
+      <h2>The greatest pressure on land is in farming</h2>
+      <p>For land use, the company’s own industry scores <b data-check="score:C10T12">2</b> out of 5, while farming scores <b data-check="score:A01">5</b>. Assessing the company alone would miss that pressure.</p>
+      <details><summary>Where do the scores come from?</summary>
+        <p>From ENCORE, a public database that rates how strongly each economic activity affects nature and depends on it. Land use is one of the 38 topics it covers.</p></details>
+      <p class="small">Potential materiality at sector level, per unit of output. Ratings of N/A and ND (no data) count as 0.</p>
+    </div>
+  </div>
+</section>
+
+<section class="wide" id="explore">
+  <h2>Explore another industry</h2>
+  <p class="lead">Choose a country and an industry to see its supply chain. <b data-check="chains">3,879</b> combinations are available.</p>
+  <form class="pick" id="pick">
+    <div><label for="economy">Country</label><select id="economy"></select></div>
+    <div><label for="sector">Industry</label><select id="sector"></select></div>
+  </form>
+  <div class="extras">
+  <div class="tries" id="tries" role="group" aria-label="Examples">
+    <button type="button" data-chain="DEU_C29">Cars in Germany</button>
+    <button type="button" data-chain="VNM_C13T15">Clothes in Viet Nam</button>
+    <button type="button" data-chain="CHN_C26">Electronics in China</button>
+    <button type="button" data-chain="USA_J62_63">Software in the United States</button>
+  </div>
+  <button type="button" class="share" id="share" aria-live="polite">Copy a link to this chain</button>
+  </div>
+  <p id="problem" role="alert" hidden></p>
+  <div id="panel"></div>
+  <noscript><p>The explorer needs JavaScript. The Python tool below gives the same results without it.</p></noscript>
+</section>
+
+<section class="wide yours" id="yours">
+  <h2>Use the method yourself</h2>
+  <p class="lead">The Python tool behind this page is free and open source. Give it a list of companies, and it produces an animated report and an Excel file.</p>
+  <ol class="how">
+    <li>
+      <h3>Install the tool and run the sample</h3>
+      <pre tabindex="0"><code>pip install git+https://github.com/EdmondBadran/Value-Chain-Mapping.git
+vcmap demo</code></pre>
+      <p>This writes <code>out/report.html</code>. No data download is needed.</p>
+    </li>
+    <li>
+      <h3>Download the OECD table</h3>
+      <p>Get the yearly CSV files from the <a href="http://oe.cd/icio">OECD ICIO page</a> and put them in a folder, here called <code>icio</code>. Each year is about 90 MB.</p>
+    </li>
+    <li>
+      <h3>List your companies</h3>
+      <pre tabindex="0"><code>name,activity,country
+My supplier,1050,FRA
+My carmaker,2910,DEU</code></pre>
+      <p>The activity is an ISIC Rev. 4 code, the international list of industries. The country is a three-letter code.</p>
+    </li>
+    <li>
+      <h3>Run the analysis</h3>
+      <pre tabindex="0"><code>vcmap map companies.csv --tables icio</code></pre>
+      <p>For a single industry, <code>vcmap trace FRA 1050 --tables icio</code> also prints the chain in the terminal.</p>
+    </li>
+  </ol>
+</section>
+
+<section class="wide method">
+  <h2>Method and limits</h2>
+  <details>
+    <summary>How the calculation works</summary>
+    <p>Divide what each industry buys by what it produces, and you get its recipe. All recipes together form a matrix, <var>A</var>, with 4,250 rows and columns. The company’s own column is tier 1. Multiply by <var>A</var> for each further step:</p>
+    <p class="formula"><var>v</var><sub>1</sub> = column of <var>A</var><br><var>v</var><sub>2</sub> = <var>A</var> <var>v</var><sub>1</sub><br><var>v</var><sub>3</sub> = <var>A</var> <var>v</var><sub>2</sub></p>
+    <p>Adding up each result by sector or by country gives the two views on this page. The four largest sectors of each tier are then matched with their ENCORE ratings.</p>
+  </details>
+  <details>
+    <summary>What the results can’t tell you</summary>
+    <ul>
+      <li>It describes the average company in an industry, not a named one. Use it to decide where to look first, then ask real suppliers.</li>
+      <li>Ratings cover the four largest sectors of each tier. Each tier counts by the share those sectors cover, not by its size.</li>
+      <li>Sectors are broad. “Farming” covers everything from wheat to cattle.</li>
+      <li>Each sector takes its highest ENCORE rating, which can overstate a mixed sector.</li>
+      <li>A rating of 0 means there is no rating. It does not mean there is no effect.</li>
+    </ul>
+  </details>
+  <details>
+    <summary>How the results are checked</summary>
+    <ul>
+      <li>Supplier shares match a direct matrix calculation to 12 decimals.</li>
+      <li>Adding a tier up by sector, by country or by link gives the same total.</li>
+      <li>The figures in the text above are tested against the data files.</li>
+    </ul>
+    <p><a href="https://github.com/EdmondBadran/Value-Chain-Mapping/tree/main/tests">Read the tests</a></p>
+  </details>
+</section>
+</main>
+
+<footer class="wide">
+  <p>OECD (2025) OECD Inter-Country Input-Output Database, <a href="http://oe.cd/icio">oe.cd/icio</a>, 2022 table. This is an adaptation of an original work by the OECD. The opinions expressed and arguments employed in this adaptation should not be reported as representing the official views of the OECD or of its Member countries.</p>
+  <p>ENCORE Partners (Global Canopy, UNEP FI, and UNEP-WCMC) (2024). ENCORE: Exploring Natural Capital Opportunities, Risks and Exposure. October 2024 version, Cambridge, UK: the ENCORE Partners. <a href="https://encorenature.org">encorenature.org</a>, <a href="https://doi.org/10.34892/dz3x-y059">doi.org/10.34892/dz3x-y059</a>. Adapted ratings, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p>
+  <p>Built by Edmond Badran. Code under the <a href="https://github.com/EdmondBadran/Value-Chain-Mapping/blob/main/LICENSE">MIT licence</a>.</p>
+</footer>
+<script src="chain.js"></script>
+<script src="site.js"></script>
+</body>
+</html>

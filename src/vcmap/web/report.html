@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Value chain report</title>
+<style>
+/*CSS*/
+body { margin: 0; background: var(--water); color: var(--ink); font: 1rem/1.55 var(--body); }
+main, header, footer { max-width: 1120px; margin: 0 auto; padding: 1.5rem clamp(1rem, 4vw, 2.5rem); }
+h1 { font: 600 clamp(1.8rem, 4vw, 2.6rem)/1.1 var(--display); margin: 0 0 1rem; }
+label { display: block; font-weight: 600; margin-bottom: 0.3rem; }
+select { font: inherit; color: inherit; background: #fff; border: 1px solid var(--ink-soft); padding: 0.55rem; min-height: 44px; max-width: 100%; }
+footer { border-top: 1px solid var(--line); font-size: 0.9rem; color: var(--ink-soft); }
+footer p { max-width: 90ch; }
+</style>
+</head>
+<body>
+<header>
+<h1>Upstream value chain, <span id="year"></span></h1>
+<label for="company">Company</label>
+<select id="company"></select>
+</header>
+<main id="panel"></main>
+<footer id="about"></footer>
+<script id="data" type="application/json">/*DATA*/</script>
+<script>
+/*JS*/
+</script>
+<script>
+(function () {
+  const data = JSON.parse(document.getElementById("data").textContent);
+  const { index, companies } = data;
+  document.getElementById("year").textContent = index.year;
+  const pick = document.getElementById("company");
+  companies.forEach((c, i) => pick.add(new Option(c.name + ", " + c.place, i)));
+  const view = VC.panel(document.getElementById("panel"), index);
+  const show = () => { const c = companies[pick.value]; view.set(c.chain, c.name); };
+  pick.addEventListener("change", show);
+  show();
+  for (const line of [...data.notes, ...index.sources]) {
+    const p = document.createElement("p");
+    p.textContent = line;
+    document.getElementById("about").append(p);
+  }
+})();
+</script>
+</body>
+</html>
